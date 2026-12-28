@@ -1,0 +1,27 @@
+name: Build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --parallel 4
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cd build/BlacksSttuverb_artefacts/Release
+          codesign --force --deep -s - "VST3/Blacks Sttuverb.vst3"
+          codesign --force --deep -s - "AU/Blacks Sttuverb.component"
+          zip -ry "$GITHUB_WORKSPACE/BlacksSttuverb-macOS.zip" VST3 AU
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive build/BlacksSttuverb_artefacts/Release/VST3/* BlacksSttuverb-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlacksSttuverb-${{ runner.os }}
+          path: BlacksSttuverb-*.zip
